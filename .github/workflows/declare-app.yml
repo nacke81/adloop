@@ -1,0 +1,36 @@
+# Build Tracker declare-app check (t_b94ddc3c), INLINED because this repo is public and a public repo
+# cannot call a private repo's reusable workflow. Job steps copied verbatim from
+# nacke81/build-tracker .github/workflows/declare-app.yml at commit 3698cb60f18e5f961bf98624d2f0d815aae10476.
+# Fails a PR whose body has no `App:` line. Accepted: `App: <app-id>` or `App: none (<reason>)`.
+# Required status check: `declare-app`.
+name: declare-app
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]   # `edited` so fixing the body re-runs the check
+permissions:
+  contents: read
+
+jobs:
+  declare-app:
+    runs-on: ubuntu-latest
+    steps:
+      - name: PR body has an App line
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          case "$EVENT" in pull_request*) ;; *) echo "not a pull_request event: nothing to check"; exit 0 ;; esac
+          python3 -c '
+          import os, re, sys
+          body = os.environ.get("PR_BODY") or ""
+          m = re.search(r"^[ \t]*(?:[-*>][ \t]+)?app[ \t]*:[ \t]*([^\r\n]*)", body, re.I | re.M)
+          val = m.group(1).strip() if m else ""
+          none = re.fullmatch(r"none\b[ \t]*(?:\((.*)\))?", val, re.I) if val else None
+          if not val:
+              print("::error::PR body has no `App:` line. Add `App: <app-id>` (STATE.md app id) or `App: none (<reason>)`.")
+              sys.exit(1)
+          if none and not (none.group(1) or "").strip():
+              print("::error::`App: none` needs a reason. Write `App: none (<why this is not a project>)`.")
+              sys.exit(1)
+          print("ok: App: " + val)
+          '
